@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/cliente';
+import { CampoImagem } from './CampoImagem';
 import { mensagemDoErro } from './useAuth';
 import { AreaTexto, Aviso, Botao, Campo, Cartao, Carregando, Entrada, Selecao, Vazio } from './ui';
 
-export type TipoCampo = 'texto' | 'area' | 'numero' | 'preco' | 'booleano' | 'escolha';
+export type TipoCampo = 'texto' | 'area' | 'numero' | 'preco' | 'booleano' | 'escolha' | 'imagem';
 
 export type DefinicaoCampo = {
   nome: string;
@@ -168,7 +169,17 @@ export function ColecaoEditor({ clientId, config }: { clientId: string; config: 
                   <tr key={item.id} className="border-b border-slate-100 last:border-none">
                     {camposDaLista.map((c) => (
                       <td key={c.nome} className="px-2 py-2.5 text-slate-700">
-                        {c.tipo === 'booleano'
+                        {c.tipo === 'imagem' ? (
+                          item[c.nome] ? (
+                            <img
+                              src={String(item[c.nome])}
+                              alt=""
+                              className="size-10 rounded border border-slate-200 bg-slate-50 object-cover"
+                            />
+                          ) : (
+                            '—'
+                          )
+                        ) : c.tipo === 'booleano'
                           ? item[c.nome]
                             ? 'Sim'
                             : 'Não'
@@ -203,8 +214,19 @@ export function ColecaoEditor({ clientId, config }: { clientId: string; config: 
 
             return (
               <div key={campo.nome} className={campo.tipo === 'area' ? 'sm:col-span-2' : ''}>
-                <Campo rotulo={campo.rotulo} dica={campo.dica} erro={erroDoCampo}>
-                  {campo.tipo === 'area' ? (
+                <Campo
+                  rotulo={campo.rotulo}
+                  dica={campo.dica}
+                  erro={erroDoCampo}
+                  grupo={campo.tipo === 'imagem'}
+                >
+                  {campo.tipo === 'imagem' ? (
+                    <CampoImagem
+                      rotulo={campo.rotulo}
+                      valor={String(valor ?? '')}
+                      aoMudar={(url) => setFormulario((f) => ({ ...f, [campo.nome]: url }))}
+                    />
+                  ) : campo.tipo === 'area' ? (
                     <AreaTexto
                       rows={4}
                       value={String(valor ?? '')}

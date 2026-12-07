@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/cliente';
+import { CampoImagem } from './CampoImagem';
 import { ColecaoEditor, type ConfigColecao } from './ColecaoEditor';
 import { MensagensPainel } from './MensagensPainel';
 import { mensagemDoErro } from './useAuth';
@@ -32,9 +33,8 @@ const COLECOES: Record<string, ConfigColecao> = {
       { nome: 'story', rotulo: 'Texto do detalhe', tipo: 'area' },
       {
         nome: 'imageUrl',
-        rotulo: 'Imagem (URL)',
-        tipo: 'texto',
-        dica: 'Envie pelo campo de upload ou informe /images/...',
+        rotulo: 'Foto da peça',
+        tipo: 'imagem',
       },
       { nome: 'imageAlt', rotulo: 'Descrição da imagem', tipo: 'texto' },
       { nome: 'badge', rotulo: 'Selo', tipo: 'texto', dica: 'ex.: Peça única' },
@@ -75,7 +75,7 @@ const COLECOES: Record<string, ConfigColecao> = {
     titulo: 'Galeria',
     campos: [
       { nome: 'category', rotulo: 'Categoria', tipo: 'texto', naLista: true },
-      { nome: 'imageUrl', rotulo: 'Imagem (URL)', tipo: 'texto', naLista: true },
+      { nome: 'imageUrl', rotulo: 'Foto', tipo: 'imagem', naLista: true },
       {
         nome: 'alt',
         rotulo: 'Descrição da imagem',
@@ -168,7 +168,7 @@ function BlocoDeConteudo({
   caminho: string;
   titulo: string;
   descricao?: string;
-  campos: { nome: string; rotulo: string; tipo: 'texto' | 'area' | 'cor'; dica?: string }[];
+  campos: { nome: string; rotulo: string; tipo: 'texto' | 'area' | 'cor' | 'imagem'; dica?: string }[];
   dados: Record<string, unknown>;
   aoSalvar: () => void;
 }) {
@@ -207,8 +207,19 @@ function BlocoDeConteudo({
       <div className="grid gap-4 sm:grid-cols-2">
         {campos.map((campo) => (
           <div key={campo.nome} className={campo.tipo === 'area' ? 'sm:col-span-2' : ''}>
-            <Campo rotulo={campo.rotulo} dica={campo.dica} erro={errosCampo[campo.nome]?.[0]}>
-              {campo.tipo === 'area' ? (
+            <Campo
+              rotulo={campo.rotulo}
+              dica={campo.dica}
+              erro={errosCampo[campo.nome]?.[0]}
+              grupo={campo.tipo === 'imagem'}
+            >
+              {campo.tipo === 'imagem' ? (
+                <CampoImagem
+                  rotulo={campo.rotulo}
+                  valor={String(formulario[campo.nome] ?? '')}
+                  aoMudar={(url) => setFormulario((f) => ({ ...f, [campo.nome]: url }))}
+                />
+              ) : campo.tipo === 'area' ? (
                 <AreaTexto
                   rows={5}
                   value={String(formulario[campo.nome] ?? '')}
@@ -321,7 +332,7 @@ export function ClientePage({ clientId }: { clientId: string }) {
             { nome: 'slug', rotulo: 'Identificador na URL', tipo: 'texto' },
             { nome: 'segment', rotulo: 'Segmento', tipo: 'texto' },
             { nome: 'slogan', rotulo: 'Slogan', tipo: 'texto' },
-            { nome: 'logoUrl', rotulo: 'Logo (URL)', tipo: 'texto' },
+            { nome: 'logoUrl', rotulo: 'Logo', tipo: 'imagem' },
             { nome: 'description', rotulo: 'Descrição', tipo: 'area' },
           ]}
         />
@@ -343,7 +354,7 @@ export function ClientePage({ clientId }: { clientId: string }) {
             { nome: 'shippingNote', rotulo: 'Aviso da barra superior', tipo: 'texto' },
             { nome: 'seoTitle', rotulo: 'Título (SEO)', tipo: 'texto' },
             { nome: 'seoUrl', rotulo: 'URL do site', tipo: 'texto' },
-            { nome: 'seoOgImage', rotulo: 'Imagem de compartilhamento', tipo: 'texto' },
+            { nome: 'seoOgImage', rotulo: 'Imagem de compartilhamento', tipo: 'imagem' },
             { nome: 'seoDescription', rotulo: 'Descrição (SEO)', tipo: 'area' },
           ]}
         />
@@ -389,7 +400,7 @@ export function ClientePage({ clientId }: { clientId: string }) {
             { nome: 'titleLine1', rotulo: 'Título — 1ª linha', tipo: 'texto' },
             { nome: 'titleLine2', rotulo: 'Título — 2ª linha', tipo: 'texto' },
             { nome: 'titleHighlight', rotulo: 'Título — destaque', tipo: 'texto' },
-            { nome: 'imageUrl', rotulo: 'Imagem da capa', tipo: 'texto' },
+            { nome: 'imageUrl', rotulo: 'Imagem da capa', tipo: 'imagem' },
             { nome: 'imageAlt', rotulo: 'Descrição da imagem', tipo: 'texto' },
             { nome: 'imageCaption', rotulo: 'Legenda da imagem', tipo: 'texto' },
             { nome: 'primaryCtaLabel', rotulo: 'Botão principal', tipo: 'texto' },
@@ -419,7 +430,7 @@ export function ClientePage({ clientId }: { clientId: string }) {
             { nome: 'ctaLabel', rotulo: 'Texto da chamada', tipo: 'texto' },
             { nome: 'artistName', rotulo: 'Nome da artista', tipo: 'texto' },
             { nome: 'artistRole', rotulo: 'Função', tipo: 'texto' },
-            { nome: 'artistPhotoUrl', rotulo: 'Foto (URL)', tipo: 'texto' },
+            { nome: 'artistPhotoUrl', rotulo: 'Foto da artista', tipo: 'imagem' },
             { nome: 'artistPhotoAlt', rotulo: 'Descrição da foto', tipo: 'texto' },
             { nome: 'intro', rotulo: 'Apresentação', tipo: 'area' },
             { nome: 'quote', rotulo: 'Citação', tipo: 'area' },
@@ -443,7 +454,7 @@ export function ClientePage({ clientId }: { clientId: string }) {
           campos={[
             { nome: 'eyebrow', rotulo: 'Etiqueta', tipo: 'texto' },
             { nome: 'title', rotulo: 'Título', tipo: 'texto' },
-            { nome: 'imageUrl', rotulo: 'Imagem', tipo: 'texto' },
+            { nome: 'imageUrl', rotulo: 'Imagem', tipo: 'imagem' },
             { nome: 'imageAlt', rotulo: 'Descrição da imagem', tipo: 'texto' },
             { nome: 'materialsTitle', rotulo: 'Título dos materiais', tipo: 'texto' },
             {
