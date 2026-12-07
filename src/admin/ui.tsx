@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 
 export function Botao({
   children,
@@ -28,16 +28,22 @@ export function Campo({
   rotulo,
   erro,
   dica,
+  grupo = false,
   children,
 }: {
   rotulo: string;
   erro?: string;
   dica?: string;
+  /** Para campos com mais de um controle (ex.: imagem): vira um grupo em vez de <label>. */
+  grupo?: boolean;
   children: ReactNode;
 }) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-slate-700">{rotulo}</span>
+  const idRotulo = useId();
+  const conteudo = (
+    <>
+      <span id={idRotulo} className="mb-1.5 block text-sm font-medium text-slate-700">
+        {rotulo}
+      </span>
       {children}
       {dica && !erro && <span className="mt-1 block text-xs text-slate-500">{dica}</span>}
       {erro && (
@@ -45,7 +51,15 @@ export function Campo({
           {erro}
         </span>
       )}
-    </label>
+    </>
+  );
+
+  return grupo ? (
+    <div role="group" aria-labelledby={idRotulo} className="block">
+      {conteudo}
+    </div>
+  ) : (
+    <label className="block">{conteudo}</label>
   );
 }
 
