@@ -3,6 +3,17 @@ const BASE = import.meta.env.VITE_API_URL || '/api';
 
 export const API_DESATIVADA = import.meta.env.VITE_SEM_API === 'true';
 
+/**
+ * Endereço público de um arquivo enviado. O backend responde "/uploads/...",
+ * relativo a ele mesmo; quando a API mora em outro domínio (VITE_API_URL,
+ * ex.: https://api.dominio.com.br/api), o caminho precisa apontar para lá,
+ * senão o site procura a foto no próprio domínio e ela não aparece.
+ */
+export function enderecoDoArquivo(caminho: string): string {
+  if (!caminho.startsWith('/') || !/^https?:\/\//.test(BASE)) return caminho;
+  return new URL(caminho, BASE).href;
+}
+
 export class ErroDaApi extends Error {
   status: number;
   errors?: Record<string, string[]>;

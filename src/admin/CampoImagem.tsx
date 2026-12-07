@@ -1,44 +1,61 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { api } from '../api/cliente';
+import { api, enderecoDoArquivo, ErroDaApi } from '../api/cliente';
 import { mensagemDoErro } from './useAuth';
 import { Botao, Entrada } from './ui';
 
-/** Lado maior da foto depois de reduzida: nítida no site e leve para carregar. */
+/** Lado maior da foto: nítida no site e leve para carregar. */
 const LADO_MAXIMO = 2000;
-const QUALIDADE_JPEG = 0.85;
-/** Abaixo disto a foto sobe como veio. */
-const TAMANHO_SEM_REDUCAO = 1.5 * 1024 * 1024;
+/**
+ * Teto do arquivo enviado. O nginx de produção recusa corpos acima de 1 MB
+ * (client_max_body_size padrão); 900 KB deixa folga para o envelope do envio.
+ */
+const TAMANHO_ALVO = 900 * 1024;
+/** Da melhor para a mais leve: para na primeira que couber no teto. */
+const TENTATIVAS = [
+  { lado: 2000, qualidade: 0.85 },
+  { lado: 2000, qualidade: 0.72 },
+  { lado: 1600, qualidade: 0.72 },
+  { lado: 1280, qualidade: 0.7 },
+];
 
 /**
  * Reduz fotos grandes (as de celular passam fácil de 5 MB) antes do envio.
- * Só mexe em JPEG e WebP: PNG pode ter transparência e SVG/AVIF seguem como vieram.
- * Se o navegador não conseguir ler a imagem, envia o original e o servidor decide.
+ * JPEG, WebP e PNG viram JPEG (PNG grande ganha fundo branco no lugar da
+ * transparência); PNG pequeno, SVG e AVIF seguem como vieram. Se o navegador
+ * não conseguir ler a imagem, envia o original e o servidor decide.
  */
 async function prepararFoto(arquivo: File): Promise<File> {
-  const ehFoto = arquivo.type === 'image/jpeg' || arquivo.type === 'image/webp';
-  if (!ehFoto) return arquivo;
+  if (!['image/jpeg', 'image/webp', 'image/png'].includes(arquivo.type)) return arquivo;
 
   try {
     const bitmap = await createImageBitmap(arquivo);
-    const escala = Math.min(1, LADO_MAXIMO / Math.max(bitmap.width, bitmap.height));
-    if (escala === 1 && arquivo.size <= TAMANHO_SEM_REDUCAO) {
+    const maior = Math.max(bitmap.width, bitmap.height);
+    if (maior <= LADO_MAXIMO && arquivo.size <= TAMANHO_ALVO) {
       bitmap.close();
       return arquivo;
     }
 
-    const tela = document.createElement('canvas');
-    tela.width = Math.round(bitmap.width * escala);
-    tela.height = Math.round(bitmap.height * escala);
-    tela.getContext('2d')?.drawImage(bitmap, 0, 0, tela.width, tela.height);
+    let menor: Blob | null = null;
+    for (const { lado, qualidade } of TENTATIVAS) {
+      const escala = Math.min(1, lado / maior);
+      const tela = document.createElement('canvas');
+      tela.width = Math.round(bitmap.width * escala);
+      tela.height = Math.round(bitmap.height * escala);
+      const pincel = tela.getContext('2d');
+      if (!pincel) break;
+      pincel.fillStyle = '#ffffff';
+      pincel.fillRect(0, 0, tela.width, tela.height);
+      pincel.drawImage(bitmap, 0, 0, tela.width, tela.height);
+
+      const blob = await new Promise<Blob | null>((ok) => tela.toBlob(ok, 'image/jpeg', qualidade));
+      if (blob && (!menor || blob.size < menor.size)) menor = blob;
+      if (blob && blob.size <= TAMANHO_ALVO) break;
+    }
     bitmap.close();
 
-    const blob = await new Promise<Blob | null>((ok) =>
-      tela.toBlob(ok, 'image/jpeg', QUALIDADE_JPEG),
-    );
-    if (!blob || blob.size >= arquivo.size) return arquivo;
-
+    if (!menor || menor.size >= arquivo.size) return arquivo;
     const nome = arquivo.name.replace(/\.[^.]+$/, '') + '.jpg';
-    return new File([blob], nome, { type: 'image/jpeg' });
+    return new File([menor], nome, { type: 'image/jpeg' });
   } catch {
     return arquivo;
   }
@@ -72,10 +89,15 @@ export function CampoImagem({
       formulario.append('file', await prepararFoto(arquivo));
       const { url } = await api.enviarArquivo<{ url: string }>('/upload', formulario);
       setMiniaturaFalhou(false);
-      aoMudar(url);
+      aoMudar(enderecoDoArquivo(url));
       setMensagem({ tipo: 'ok', texto: 'Foto enviada. Agora toque em Salvar para aplicar no site.' });
     } catch (e) {
-      setMensagem({ tipo: 'erro', texto: mensagemDoErro(e) });
+      // 413 vem do nginx em HTML, não da API: sem isto apareceria "Resposta inesperada".
+      const texto =
+        e instanceof ErroDaApi && e.status === 413
+          ? 'Esta foto é grande demais para o servidor. Tente outra foto ou uma versão menor.'
+          : mensagemDoErro(e);
+      setMensagem({ tipo: 'erro', texto });
     } finally {
       setEnviando(false);
     }
